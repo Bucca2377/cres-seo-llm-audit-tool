@@ -200,12 +200,40 @@ export async function POST(req: NextRequest) {
   const MAX_IMAGES = 12;
   const GALLERY_IMG_RE = /gallery|photos?/i;
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  // TIME LIMITS. Playwright's evaluate()/content() have no timeout of their own, and
+  // Orchard Park's /contact page has an embedded frame whose evaluate() never returns,
+  // so the crawl (and the whole Marketing Audit) hung for minutes. Every page read is
+  // now bounded, each page has a hard budget, and the crawl has an overall deadline.
+  const withTimeout = <T,>(p: Promise<T>, ms: number, label: string): Promise<T> => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    return Promise.race([
+      p,
+      new Promise<T>((_, reject) => {
+        t = setTimeout(() => reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s`)), ms);
+      }),
+    ]).finally(() => clearTimeout(t));
+  };
+  // Homepage may also wait on the Bright Data rescue (up to 60s); other pages are quick.
+  const PAGE_BUDGET_HOME_MS = 95000;
+  const PAGE_BUDGET_MS = 30000;
+  const CRAWL_DEADLINE_MS = 150000; // stop opening new pages after this
+  const crawlStarted = Date.now();
   try {
     // Each page gets a FRESH context. The target sites flag rapid sequential
     // navigations within one session (2nd+ nav returns 403), but a fresh
     // context per page behaves like a first-time visitor and gets through.
-    const render = async (target: string, wantLinks: boolean, pollLate = false) => {
+    const render = (target: string, wantLinks: boolean, pollLate = false) => {
+      const budget = pollLate ? PAGE_BUDGET_HOME_MS : PAGE_BUDGET_MS;
+      // Belt and braces: the page is also force-closed at its budget inside renderPage.
+      return withTimeout(renderPage(target, wantLinks, pollLate, budget), budget + 5000, `rendering ${target}`);
+    };
+    const renderPage = async (target: string, wantLinks: boolean, pollLate: boolean, budget: number) => {
       const ctx = await browser.newContext({ userAgent: UA, viewport: { width: 1366, height: 900 } });
+      // Closing the context at the budget makes any hung evaluate() reject, so the page
+      // fails fast instead of blocking the crawl.
+      const killer = setTimeout(() => {
+        ctx.close().catch(() => {});
+      }, budget);
       await ctx.route("**/*", (route) => {
         const t = route.request().resourceType();
         if (t === "image" || t === "media" || t === "font") route.abort();
@@ -245,7 +273,7 @@ export async function POST(req: NextRequest) {
           for (const f of page.frames()) {
             if (f === page.mainFrame()) continue;
             try {
-              const ft: string = await f.evaluate(() => document.body?.innerText || "");
+              const ft: string = await withTimeout(f.evaluate(() => document.body?.innerText || ""), 4000, "frame read");
               if (ft && ft.trim().length > 20) frameText += "\n" + ft.trim();
             } catch {
               /* frame blocked eval — skip it */
@@ -378,7 +406,8 @@ export async function POST(req: NextRequest) {
         });
         return { status: pageStatus, text: pageText.slice(0, PAGE_TEXT_CAP), links, images, seo: seoUnblocked || seo, seoUnblocked: !!seoUnblocked, platform, officeHoursHtml, virtualTour, onlineApplication };
       } finally {
-        await ctx.close();
+        clearTimeout(killer);
+        await withTimeout(ctx.close(), 5000, "closing the page").catch(() => {});
       }
     };
 
@@ -497,6 +526,7 @@ export async function POST(req: NextRequest) {
       matched.sort((a, b) => rank(a) - rank(b));
       const candidates = matched.slice(0, maxPages - 1).map((m) => m.href);
       for (const c of candidates) {
+        if (Date.now() - crawlStarted > CRAWL_DEADLINE_MS) break; // return what we have
         await sleep(1500); // space out navigations so the site doesn't 403 the session
         try {
           const r = await render(c, false);
