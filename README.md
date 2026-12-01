@@ -44,7 +44,7 @@ Property details (name, address, units, price, amenities, location) are configur
 ## Architecture notes
 
 - The API key never reaches the browser. All Claude calls go through `app/api/ai/route.ts` which adds the key server-side.
-- Default model: `claude-sonnet-4-5`. Override with `ANTHROPIC_MODEL` in `.env.local`.
+- Default model: `claude-sonnet-5-5` (claude-sonnet-4-5 was retired 11/30/2026). Override with `ANTHROPIC_MODEL`; an override naming a retired model is ignored.
 - Rank Check uses the `web_search_20250305` tool for real Google results.
 
 ## File map

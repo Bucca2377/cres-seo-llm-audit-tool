@@ -22,7 +22,15 @@ interface AIRequest {
   images?: string[];
 }
 
-const MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-5";
+// claude-sonnet-4-5 was retired 11/30/2026 (every audit failed with "model not found").
+// Its replacement is claude-sonnet-5-5. An ANTHROPIC_MODEL override naming a retired
+// model is ignored so a stale Railway variable can't take the app down again.
+const DEFAULT_MODEL = "claude-sonnet-5-5";
+const RETIRED_MODEL = /^claude-(?:sonnet-4-5|sonnet-4-2025|opus-4-1|opus-4-2025|3-|2)/;
+const MODEL =
+  process.env.ANTHROPIC_MODEL && !RETIRED_MODEL.test(process.env.ANTHROPIC_MODEL)
+    ? process.env.ANTHROPIC_MODEL
+    : DEFAULT_MODEL;
 
 /** Image type from the file's first bytes (only the formats the API accepts). */
 function sniffImageType(b: Uint8Array): string | null {
@@ -128,7 +136,13 @@ export async function POST(req: NextRequest) {
 
   const payload: Record<string, unknown> = {
     model: MODEL,
-    max_tokens: body.maxTokens ?? 1000,
+    // Sonnet 5.5 thinks adaptively (thinking is part of max_tokens), so give small
+    // callers (e.g. the 400-token photo grade) room; billing is for tokens used.
+    max_tokens: Math.max(body.maxTokens ?? 1000, 4000),
+    // "low" keeps cost and latency close to the old no-thinking behavior.
+    output_config: { effort: "low" },
+    // If a safety classifier declines, Anthropic retries on a fallback model.
+    fallbacks: "default",
     messages: [{ role: "user", content: userContent }],
   };
   if (body.system) payload.system = body.system;
@@ -136,6 +150,7 @@ export async function POST(req: NextRequest) {
     "Content-Type": "application/json",
     "x-api-key": apiKey,
     "anthropic-version": "2023-06-01",
+    "anthropic-beta": "server-side-fallback-2026-07-01",
   };
   if (body.webFetch) {
     // web_fetch lets Claude pull specific URLs; pair it with web_search so it
@@ -144,7 +159,9 @@ export async function POST(req: NextRequest) {
       { type: "web_search_20250305", name: "web_search" },
       { type: "web_fetch_20250910", name: "web_fetch", max_uses: 20 },
     ];
-    headers["anthropic-beta"] = "web-fetch-2025-09-10";
+    // Basic web_fetch kept on purpose: it returns the full fetched page, which the
+    // Apartments.com backup reader parses (the 2026 variant filters it).
+    headers["anthropic-beta"] = "web-fetch-2025-09-10,server-side-fallback-2026-07-01";
   } else if (body.useWebSearch) {
     payload.tools = [{ type: "web_search_20250305", name: "web_search" }];
   }
@@ -167,7 +184,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Attach cost estimate. Sonnet 4.5/4.6/4.7 pricing: $3/M input, $15/M output, $10/1000 web searches.
+  // Callers read the reply's text blocks (some read content[0]). Sonnet 5.5 can open
+  // with thinking blocks, so drop them; this route never replays a conversation.
+  if (Array.isArray(data?.content)) {
+    data.content = data.content.filter((b: any) => b?.type !== "thinking" && b?.type !== "redacted_thinking");
+  }
+  // A declined request (stop_reason "refusal") has no usable text: report it as an error.
+  if (data?.stop_reason === "refusal" && !(data.content || []).some((b: any) => b?.type === "text" && b.text)) {
+    return NextResponse.json({ error: "The AI declined this request (safety filter). Re-run; if it repeats, tell CRES." }, { status: 422 });
+  }
+
+  // Attach cost estimate. Sonnet 5.5 pricing: $2/M input, $10/M output, $10/1000 web searches.
   const usage = data?.usage || {};
   const inputTokens =
     (usage.input_tokens || 0) +
@@ -180,8 +207,8 @@ export async function POST(req: NextRequest) {
       ? data.content.filter((b: any) => b?.type === "server_tool_use" && b?.name === "web_search").length
       : 0);
   const cost =
-    (inputTokens / 1_000_000) * 3 +
-    (outputTokens / 1_000_000) * 15 +
+    (inputTokens / 1_000_000) * 2 +
+    (outputTokens / 1_000_000) * 10 +
     (webSearches / 1000) * 10;
 
   return NextResponse.json({
