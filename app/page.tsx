@@ -3770,7 +3770,10 @@ Return ONLY a JSON array of 9 strings.`;
         const prior = currentProperty.seoAudit?.pageSpeed;
         const priorHasScore = !!prior?.strategies?.some((s) => s.score != null);
         const priorAgeMs = prior?.checkedAt ? Date.now() - new Date(prior.checkedAt).getTime() : Infinity;
-        if (priorHasScore && priorAgeMs < 14 * 24 * 60 * 60 * 1000) {
+        // A measurement saved before 3789171 lost Google's fix list (callPageSpeed
+        // dropped `opportunities`), so re-measure those once instead of reusing them.
+        const priorMissingFixes = !!prior?.strategies?.some((s) => s.score != null && !Array.isArray(s.opportunities));
+        if (priorHasScore && !priorMissingFixes && priorAgeMs < 14 * 24 * 60 * 60 * 1000) {
           pageSpeed = prior; // stable measurement — don't re-roll the noisy lab test
         } else {
           setProgress("Measuring page speed (Core Web Vitals)…");
