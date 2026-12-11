@@ -2947,7 +2947,7 @@ function PageSpeedPanel({ ps }: { ps: PageSpeedResult | undefined }) {
                 {s.field && (
                   <div style={{ marginBottom: 8, paddingBottom: 8, borderBottom: "1px solid #f0f0f0" }}>
                     <div style={{ fontFamily: "'Josefin Sans',sans-serif", fontSize: 10.5, color: "#15803d", fontWeight: 600, marginBottom: 3 }}>
-                      Real users, 28-day{s.field.scope === "origin" ? " (site-wide)" : ""} — the accurate benchmark
+                      Real users, 28-day{s.field.scope === "origin" ? " (site-wide)" : ""} · the accurate benchmark
                     </div>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px" }}>
                       {[
@@ -2970,7 +2970,7 @@ function PageSpeedPanel({ ps }: { ps: PageSpeedResult | undefined }) {
                 {!s.field && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px" }}>
                     <span style={{ fontFamily: "'Josefin Sans',sans-serif", fontSize: 10.5, color: "#9aa3ad", width: "100%" }}>
-                      Lab estimate (synthetic — no real-user data yet){s.samples && s.samples > 1 ? ` · median of ${s.samples} runs` : ""}
+                      Lab estimate (synthetic, no real-user data yet){s.samples && s.samples > 1 ? ` · median of ${s.samples} runs` : ""}
                       {s.scoreRange && s.scoreRange.max > s.scoreRange.min ? ` (ranged ${s.scoreRange.min}–${s.scoreRange.max})` : ""}:
                     </span>
                     {[
