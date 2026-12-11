@@ -766,3 +766,41 @@ export function speedAssessment(m: { lcp?: string; cls?: string; inp?: string; t
   }
   return { verdict: worst, misses };
 }
+
+/**
+ * Google Lighthouse fix list for the page speed section: only checks the site
+ * FAILED (score < 0.9), biggest time savings first, plus layout-shift causes.
+ * Latitude (12/11/2026) printed "Initial server response time was short (~191ms)",
+ * a PASSING check that still carried a savings figure, as its only desktop fix,
+ * while its real problem (CLS 0.662) listed nothing because CLS causes carry
+ * metricSavings.CLS rather than a time saving.
+ */
+export type PsiAuditLite = {
+  title?: string;
+  score?: number | null;
+  details?: { type?: string; overallSavingsMs?: number };
+  metricSavings?: { LCP?: number; FCP?: number; TBT?: number; INP?: number; CLS?: number };
+};
+const PSI_METRIC_IDS = new Set([
+  "largest-contentful-paint", "cumulative-layout-shift", "total-blocking-time", "first-contentful-paint",
+  "speed-index", "interactive", "max-potential-fid", "interaction-to-next-paint",
+]);
+export function psiFixList(audits: Record<string, PsiAuditLite>, max = 6): { title: string; savingsMs: number | null }[] {
+  const MIN_MS = 150;
+  const seen = new Set<string>();
+  return Object.entries(audits || {})
+    // The metric audits are the symptoms, not fixes.
+    .filter(([id, a]) => !PSI_METRIC_IDS.has(id) && !!a?.title && typeof a.score === "number" && a.score < 0.9)
+    .map(([, a]) => {
+      const ms = a.metricSavings || {};
+      const timeMs =
+        typeof a.details?.overallSavingsMs === "number"
+          ? a.details.overallSavingsMs
+          : Math.max(ms.LCP ?? 0, ms.FCP ?? 0, ms.TBT ?? 0, ms.INP ?? 0);
+      return { title: (a.title as string).trim(), timeMs, cutsShift: (ms.CLS ?? 0) > 0 };
+    })
+    .filter((o) => (o.timeMs >= MIN_MS || o.cutsShift) && !seen.has(o.title.toLowerCase()) && !!seen.add(o.title.toLowerCase()))
+    .sort((x, y) => y.timeMs - x.timeMs || Number(y.cutsShift) - Number(x.cutsShift))
+    .slice(0, max)
+    .map((o) => ({ title: o.title, savingsMs: o.timeMs >= MIN_MS ? Math.round(o.timeMs) : null }));
+}

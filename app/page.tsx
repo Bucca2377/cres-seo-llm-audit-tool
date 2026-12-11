@@ -2066,6 +2066,8 @@ interface SEOAuditResults {
  * strategy that errors is returned with its error and a null score, and a
  * total failure returns undefined so the audit skips the section.
  */
+/** Bump when the fix list's rules change so saved measurements re-test once. */
+const PAGESPEED_FIXES_V = 2;
 async function callPageSpeed(url: string): Promise<PageSpeedResult | undefined> {
   if (!url) return undefined;
   // Measure the CANONICAL page, not the stored tracking URL. Property website links
@@ -2101,7 +2103,7 @@ async function callPageSpeed(url: string): Promise<PageSpeedResult | undefined> 
     // Return the result even when both strategies failed (e.g. the free
     // keyless PSI quota is exhausted) so the panel can show a helpful hint
     // instead of silently rendering nothing.
-    return { url: cleanUrl, checkedAt: new Date().toISOString(), strategies };
+    return { url: cleanUrl, checkedAt: new Date().toISOString(), strategies, fixesV: PAGESPEED_FIXES_V };
   } catch {
     return undefined;
   }
@@ -3018,7 +3020,7 @@ function PageSpeedPanel({ ps }: { ps: PageSpeedResult | undefined }) {
         })}
       </div>
       <p style={{ fontFamily: "'Josefin Sans',sans-serif", fontSize: 11, color: "#9aa3ad", marginTop: 10 }}>
-        Google PageSpeed Insights · measured {new Date(ps.checkedAt).toLocaleString()}. The big verdict uses Google&rsquo;s <strong>28-day real-user field data</strong> when the site has enough traffic for it (stable — it barely moves between audits and is the accurate benchmark). A lower-traffic site with no field data falls back to a <strong>synthetic lab score</strong> (90+ good, 50–89 needs work, under 50 poor) that swings run-to-run, so we cache it ~2 weeks and only re-pull it when it&rsquo;s missing or after &ldquo;Reset SEO history&rdquo;. Mobile is what Google ranks on.
+        Google PageSpeed Insights · measured {new Date(ps.checkedAt).toLocaleString()}. Each verdict grades the numbers on its card against Google&rsquo;s Core Web Vitals targets: LCP 2.5 s or less, CLS 0.1 or less, and INP 200 ms or less (TBT 200 ms or less in a lab test). Good means every number meets its target. Poor means at least one is well past it. Cards use Google&rsquo;s <strong>28-day real-user field data</strong> when the site has enough traffic, which is the accurate benchmark. Otherwise they show a <strong>synthetic lab test</strong>, which varies between runs, so we keep a measurement about 2 weeks and re-test after &ldquo;Reset SEO history&rdquo;. Fixes come from Google&rsquo;s Lighthouse test, limited to checks the site failed. Mobile is the version Google uses for ranking.
       </p>
     </div>
   );
@@ -3770,9 +3772,9 @@ Return ONLY a JSON array of 9 strings.`;
         const prior = currentProperty.seoAudit?.pageSpeed;
         const priorHasScore = !!prior?.strategies?.some((s) => s.score != null);
         const priorAgeMs = prior?.checkedAt ? Date.now() - new Date(prior.checkedAt).getTime() : Infinity;
-        // A measurement saved before 3789171 lost Google's fix list (callPageSpeed
-        // dropped `opportunities`), so re-measure those once instead of reusing them.
-        const priorMissingFixes = !!prior?.strategies?.some((s) => s.score != null && !Array.isArray(s.opportunities));
+        // A measurement saved with an older fix list (none before 3789171; passing
+        // checks listed as fixes before v2) is re-measured once instead of reused.
+        const priorMissingFixes = (prior?.fixesV ?? 0) < PAGESPEED_FIXES_V;
         if (priorHasScore && !priorMissingFixes && priorAgeMs < 14 * 24 * 60 * 60 * 1000) {
           pageSpeed = prior; // stable measurement — don't re-roll the noisy lab test
         } else {

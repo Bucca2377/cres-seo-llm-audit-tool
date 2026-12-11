@@ -138,6 +138,8 @@ export interface PageSpeedResult {
   url: string;
   checkedAt: string;
   strategies: PageSpeedStrategyResult[];
+  /** Fix-list format version. Saved results below PAGESPEED_FIXES_V are re-measured once. */
+  fixesV?: number;
 }
 
 /** Whether the property was detected on one directory / citation source. */

@@ -26,6 +26,7 @@ import {
   isCarrierIntercept,
   classifyHeard,
   speedAssessment,
+  psiFixList,
   decodeEntities,
 } from "../lib/detectors";
 import { missingFindingCards, allFindingCards } from "../lib/coverage";
@@ -1487,4 +1488,21 @@ test("speedAssessment: Saddlebrook desktop lab (CLS 0.299, TBT 810 ms) is Poor; 
   assert.equal(speedAssessment({ lcp: "1.6 s", cls: "0.299", tbt: "810 ms" }).verdict, "poor");
   assert.equal(speedAssessment({ lcp: "2.9 s", cls: "0", tbt: "10 ms" }).verdict, "needs");
   assert.equal(speedAssessment({ lcp: "—", cls: "—", tbt: "—" }).verdict, null);
+});
+
+test("psiFixList: a PASSING check with a savings figure is not a fix; CLS causes are (Latitude desktop)", () => {
+  const fixes = psiFixList({
+    "server-response-time": { title: "Initial server response time was short", score: 1, details: { type: "opportunity", overallSavingsMs: 191 } },
+    "unused-css-rules": { title: "Reduce unused CSS", score: 0.5, details: { type: "opportunity", overallSavingsMs: 600 } },
+    "unsized-images": { title: "Image elements do not have explicit width and height", score: 0.5, metricSavings: { CLS: 0.3 } },
+    "cumulative-layout-shift": { title: "Cumulative Layout Shift", score: 0, metricSavings: { CLS: 0.6 } },
+    "bootup-time": { title: "Reduce JavaScript execution time", score: 0.4, metricSavings: { TBT: 450 } },
+    "tiny": { title: "Tiny win", score: 0.5, details: { type: "opportunity", overallSavingsMs: 40 } },
+  });
+  assert.deepEqual(fixes.map((f) => f.title), [
+    "Reduce unused CSS",
+    "Reduce JavaScript execution time",
+    "Image elements do not have explicit width and height",
+  ]);
+  assert.equal(fixes[2].savingsMs, null);
 });
