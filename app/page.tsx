@@ -19,6 +19,7 @@ import {
   type SeoRankSnapshot,
   type CitationResult,
   type PageSpeedResult,
+  type PageSpeedStrategyResult,
   type MarketingAuditResult,
   type MarketingStatus,
   type MarketingConsistencyRow,
@@ -33,7 +34,7 @@ import {
   type ReviewResponseGap,
   type ReviewResponseQualityFlag,
 } from "@/lib/property";
-import { detectWebsiteSpecial, unbundleReviewTactics, recommendsGooglePhotos, dropDeadDialedNumbers, extractFirstJsonObject, recommendsReviewIncentive, promisesFaqRichResult, offeredBedroomCounts, recInventsFloorplan, aptMediaCountsFromContent, concessionDeadlinePassed, recSetsUpInPlaceTactic, reviewTacticsPromptBlock, scrubRecClaims, reviewTacticsInText, classifyHeard, type RankFact } from "@/lib/detectors";
+import { detectWebsiteSpecial, unbundleReviewTactics, recommendsGooglePhotos, dropDeadDialedNumbers, extractFirstJsonObject, recommendsReviewIncentive, promisesFaqRichResult, offeredBedroomCounts, recInventsFloorplan, aptMediaCountsFromContent, concessionDeadlinePassed, recSetsUpInPlaceTactic, reviewTacticsPromptBlock, scrubRecClaims, reviewTacticsInText, classifyHeard, speedAssessment, type RankFact } from "@/lib/detectors";
 import { buildLocalReviewComparison, selfReviewPosition, type ReviewEntry } from "@/lib/review-rank";
 import { extractAutocompleteSuggestions, finalizeQuerySet, bedroomGeoQueries, amenityGeoQueries, searchUnitWord, isSalesIntent, isOffProfileQuery } from "@/lib/seo-queries";
 import { allFindingCards } from "@/lib/coverage";
@@ -2091,7 +2092,7 @@ async function callPageSpeed(url: string): Promise<PageSpeedResult | undefined> 
           if (!r.ok || d.error) {
             return { strategy, score: null, lcp: "—", cls: "—", fcp: "—", tbt: "—", field: null, error: d.error || `failed (${r.status})` };
           }
-          return { strategy, score: d.score ?? null, lcp: d.lcp || "—", cls: d.cls || "—", fcp: d.fcp || "—", tbt: d.tbt || "—", field: d.field ?? null, samples: d.samples ?? 1, scoreRange: d.scoreRange ?? null };
+          return { strategy, score: d.score ?? null, lcp: d.lcp || "—", cls: d.cls || "—", fcp: d.fcp || "—", tbt: d.tbt || "—", field: d.field ?? null, samples: d.samples ?? 1, scoreRange: d.scoreRange ?? null, opportunities: Array.isArray(d.opportunities) ? d.opportunities : [] };
         } catch {
           return { strategy, score: null, lcp: "—", cls: "—", fcp: "—", tbt: "—", field: null, error: "request failed" };
         }
@@ -2113,7 +2114,7 @@ function pageSpeedPromptSummary(ps: PageSpeedResult | undefined): string {
     if (s.score == null) return `${s.strategy}: could not measure`;
     const lab = `lab score ${s.score}/100 (lab LCP ${s.lcp}, CLS ${s.cls}, TBT ${s.tbt})`;
     const field = s.field
-      ? `; REAL-USER FIELD DATA (28-day, the ACCURATE benchmark that the report table shows): LCP ${s.field.lcp}, CLS ${s.field.cls}, INP ${s.field.inp}, overall ${s.field.category}`
+      ? `; REAL-USER FIELD DATA (28-day, the ACCURATE benchmark that the report table shows): LCP ${s.field.lcp}, CLS ${s.field.cls}, INP ${s.field.inp}, verdict ${speedRow(s).label}${speedRow(s).misses.length ? ` (${speedRow(s).misses.join("; ")})` : " (all Core Web Vitals pass)"}`
       : "; no real-user field data for this site";
     const opps = s.opportunities && s.opportunities.length
       ? `; top fixes: ${s.opportunities.slice(0, 4).map((o) => o.title).join(", ")}`
@@ -2848,6 +2849,28 @@ function labBand(score: number | null): { label: string; color: string } {
   return { label: "Poor", color: B.tangelo };
 }
 
+/**
+ * The verdict for ONE device row, graded from the exact numbers that row displays
+ * (real-user LCP/CLS/INP when present, else lab LCP/CLS/TBT) against Google's
+ * thresholds, so the label always agrees with its own figures and the report can
+ * say WHY. URS / The Grove: CrUX's overall_category printed "Needs work" beside
+ * LCP 1.4 s, CLS 0.01, INP 128 ms (all passing) and the client asked for the reason.
+ * Falls back to the old category/score bands only when no metric is readable.
+ */
+function speedRow(s: PageSpeedStrategyResult): { label: string; color: string; misses: string[] } {
+  const a = s.field
+    ? speedAssessment({ lcp: s.field.lcp, cls: s.field.cls, inp: s.field.inp })
+    : speedAssessment({ lcp: s.lcp, cls: s.cls, tbt: s.tbt });
+  if (a.verdict == null) return { ...(s.field ? fieldVerdict(s.field.category) : labBand(s.score)), misses: [] };
+  const look =
+    a.verdict === "good"
+      ? { label: "Good", color: "#15803d" }
+      : a.verdict === "poor"
+      ? { label: "Poor", color: B.tangelo }
+      : { label: "Needs work", color: "#9a7200" };
+  return { ...look, misses: a.misses };
+}
+
 /** Compact "~1.2 s" / "~450 ms" for an opportunity's estimated savings. */
 function fmtSavings(ms: number | null): string {
   if (ms == null) return "";
@@ -2881,7 +2904,8 @@ function PageSpeedPanel({ ps }: { ps: PageSpeedResult | undefined }) {
       </div>
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
         {ps.strategies.map((s) => {
-          const verdict = s.field ? fieldVerdict(s.field.category) : null;
+          const row = speedRow(s);
+          const verdict = s.field ? row : null;
           return (
           <div key={s.strategy} style={{ flex: "1 1 240px", minWidth: 220, border: "1px solid #e6e9ec", borderRadius: 8, padding: "12px 16px" }}>
             <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 8 }}>
@@ -2905,8 +2929,8 @@ function PageSpeedPanel({ ps }: { ps: PageSpeedResult | undefined }) {
                 // No real-user data: headline a BAND (stable), not the bouncing
                 // 0-100 number — the actual fixes are listed below.
                 <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-                  <span style={{ fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 700, fontSize: 26, lineHeight: 1, color: labBand(s.score).color }}>
-                    {labBand(s.score).label}
+                  <span style={{ fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 700, fontSize: 26, lineHeight: 1, color: row.color }}>
+                    {row.label}
                   </span>
                   <span style={{ fontFamily: "'Josefin Sans',sans-serif", fontSize: 10, color: "#9aa3ad", marginTop: 2 }}>
                     lab estimate · no real-user data yet
@@ -2959,10 +2983,22 @@ function PageSpeedPanel({ ps }: { ps: PageSpeedResult | undefined }) {
                     ))}
                   </div>
                 )}
+                {row.misses.length > 0 && (
+                  <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid #f0f0f0" }}>
+                    <div style={{ fontFamily: "'Josefin Sans',sans-serif", fontSize: 10.5, color: "#9a7200", fontWeight: 600, marginBottom: 3 }}>
+                      Why
+                    </div>
+                    {row.misses.map((m, mi) => (
+                      <div key={mi} style={{ fontFamily: "'Josefin Sans',sans-serif", fontSize: 12, color: "#444", lineHeight: 1.5 }}>
+                        • {m}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {/* What to fix — concrete, actionable Lighthouse opportunities. For a
                     site with no real-user data these are the stable, useful signal
                     (vs. the bouncing composite score). */}
-                {!s.field && s.opportunities && s.opportunities.length > 0 && (
+                {row.label !== "Good" && s.opportunities && s.opportunities.length > 0 && (
                   <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid #f0f0f0" }}>
                     <div style={{ fontFamily: "'Josefin Sans',sans-serif", fontSize: 10.5, color: "#9a7200", fontWeight: 600, marginBottom: 3 }}>
                       What to fix (biggest wins first)
@@ -9240,7 +9276,7 @@ function PrintableReport({ property, mode = "combined", headerLabel }: { propert
                         present; fall back to the synthetic lab only when there's none. This
                         keeps a throttled 22s lab LCP off a client report when real users see 2s. */}
                     {seo.pageSpeed.strategies.map((s, i) => {
-                      const v = s.field ? fieldVerdict(s.field.category) : labBand(s.score);
+                      const v = speedRow(s);
                       return (
                         <tr key={i} className="pb-avoid">
                           <td style={{ ...findingsTd, textTransform: "capitalize" }}>{s.strategy}{s.field ? "" : <span style={{ color: "#9aa3ad", fontWeight: 400 }}> (lab estimate)</span>}</td>
@@ -9255,10 +9291,28 @@ function PrintableReport({ property, mode = "combined", headerLabel }: { propert
                     })}
                   </tbody>
                 </table>
+                {/* WHY each non-Good verdict landed where it did, metric by metric. */}
+                {seo.pageSpeed.strategies.some((s) => s.score != null && speedRow(s).misses.length > 0) && (
+                  <div style={{ marginTop: 8 }}>
+                    <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: 10.5, letterSpacing: "0.04em", textTransform: "uppercase", color: "#9a6a2a", marginBottom: 3 }}>
+                      Why
+                    </div>
+                    {seo.pageSpeed.strategies
+                      .filter((s) => s.score != null)
+                      .flatMap((s) =>
+                        speedRow(s).misses.map((m, mi) => (
+                          <div key={`${s.strategy}-${mi}`} style={{ ...bodyP, fontSize: 10.5, color: "#444", margin: 0 }}>
+                            • <span style={{ textTransform: "capitalize" }}>{s.strategy}</span>: {m}
+                          </div>
+                        ))
+                      )}
+                  </div>
+                )}
                 {(() => {
                   // No real-user data -> show the concrete fixes (stable + actionable)
                   // instead of leaning on the bouncing composite lab score.
-                  const oppStrat = seo.pageSpeed!.strategies.find((s) => !s.field && s.opportunities && s.opportunities.length > 0);
+                  // Prefer mobile (Google's ranking signal); show fixes for any row not graded Good.
+                  const oppStrat = seo.pageSpeed!.strategies.find((s) => speedRow(s).label !== "Good" && s.opportunities && s.opportunities.length > 0);
                   if (!oppStrat) return null;
                   return (
                     <div style={{ marginTop: 8 }}>
@@ -9275,7 +9329,7 @@ function PrintableReport({ property, mode = "combined", headerLabel }: { propert
                   );
                 })()}
                 <p style={{ ...bodyP, fontSize: 10, color: "#888", marginTop: 6 }}>
-                  The verdict uses Google&apos;s 28-day real-user field data where available (stable &mdash; the accurate benchmark). A lower-traffic site with no field data shows a synthetic lab estimate (a band, since the exact score varies between runs) plus the concrete fixes above. Mobile is Google&apos;s ranking signal.
+                  Each verdict grades the numbers in its row against Google&apos;s Core Web Vitals targets: LCP 2.5 s or less, CLS 0.1 or less, and INP 200 ms or less (TBT 200 ms or less in a lab test). Good means every number meets its target, and Poor means at least one is well past it. Rows without &ldquo;(lab estimate)&rdquo; use Google&apos;s 28-day data from real visitors, the most accurate benchmark. A lower-traffic site without that data shows a synthetic lab test, which can vary between runs. Any fixes listed come from Google&apos;s Lighthouse test, ranked by estimated time saved. Mobile is the version Google uses for ranking.
                 </p>
               </div>
             )}

@@ -725,3 +725,44 @@ export function classifyHeard(text: string | null | undefined): "intercept" | "m
   if (/\bhow (can|may) (i|we) (help|assist)\b|\bwhat can (i|we) (do|help)\b|\b[a-z]+ speaking\b/.test(t)) return "person";
   return null;
 }
+
+/**
+ * Page speed verdict from the numbers the report SHOWS, against Google's published
+ * thresholds, so the label can never contradict its own row (a CrUX overall_category
+ * of AVERAGE once printed "Needs work" beside LCP 1.4 s / CLS 0.01 / INP 128 ms, all
+ * passing). Also returns the plain-English reasons a row missed, for the report.
+ *   LCP  good <= 2.5 s, poor > 4 s       (Core Web Vital)
+ *   CLS  good <= 0.1,   poor > 0.25      (Core Web Vital)
+ *   INP  good <= 200 ms, poor > 500 ms   (Core Web Vital, real users only)
+ *   TBT  good <= 200 ms, poor > 600 ms   (lab stand-in for INP)
+ * Values arrive as display strings ("1.4 s", "0.324", "2,130 ms"); "—" = not measured.
+ */
+export type SpeedVerdict = "good" | "needs" | "poor";
+export function speedAssessment(m: { lcp?: string; cls?: string; inp?: string; tbt?: string }): {
+  verdict: SpeedVerdict | null;
+  misses: string[];
+} {
+  const num = (v?: string): number | null => {
+    if (!v) return null;
+    const x = v.replace(/,/g, "").match(/(\d+(?:\.\d+)?)\s*(ms|s)?/i);
+    if (!x) return null;
+    const n = parseFloat(x[1]);
+    return x[2]?.toLowerCase() === "s" ? n * 1000 : n;
+  };
+  const checks: { label: string; value: number | null; shown?: string; good: number; poor: number; target: string; why: string }[] = [
+    { label: "LCP", value: num(m.lcp), shown: m.lcp, good: 2500, poor: 4000, target: "2.5 s or less", why: "the main content takes too long to appear" },
+    { label: "CLS", value: m.cls && /\d/.test(m.cls) ? parseFloat(m.cls) : null, shown: m.cls, good: 0.1, poor: 0.25, target: "0.1 or less", why: "the page layout shifts while it loads" },
+    { label: "INP", value: num(m.inp), shown: m.inp, good: 200, poor: 500, target: "200 ms or less", why: "the page is slow to respond to taps and clicks" },
+    { label: "TBT", value: num(m.tbt), shown: m.tbt, good: 200, poor: 600, target: "200 ms or less", why: "heavy scripts block the page while it loads" },
+  ];
+  let worst: SpeedVerdict | null = null;
+  const rank = { good: 0, needs: 1, poor: 2 } as const;
+  const misses: string[] = [];
+  for (const c of checks) {
+    if (c.value == null || Number.isNaN(c.value)) continue;
+    const v: SpeedVerdict = c.value > c.poor ? "poor" : c.value > c.good ? "needs" : "good";
+    if (worst == null || rank[v] > rank[worst]) worst = v;
+    if (v !== "good") misses.push(`${c.label} ${c.shown} (Google's target is ${c.target}): ${c.why}`);
+  }
+  return { verdict: worst, misses };
+}

@@ -25,6 +25,7 @@ import {
   reviewTacticsInText,
   isCarrierIntercept,
   classifyHeard,
+  speedAssessment,
   decodeEntities,
 } from "../lib/detectors";
 import { missingFindingCards, allFindingCards } from "../lib/coverage";
@@ -1464,4 +1465,26 @@ test("seoFromRawHtml reads real tags from a rescued page (no false 'missing meta
   assert.equal(bare.metaDescription, "");
   assert.equal(bare.h1Count, 0);
   assert.equal(bare.hasSchema, false);
+});
+
+// URS Nov 2026 reports: the page speed verdict must agree with the numbers in its row.
+test("speedAssessment: The Grove mobile real-user data (all passing) grades Good, not 'Needs work'", () => {
+  const a = speedAssessment({ lcp: "1.4 s", cls: "0.01", inp: "128 ms" });
+  assert.equal(a.verdict, "good");
+  assert.deepEqual(a.misses, []);
+});
+test("speedAssessment: The Grove desktop lab grades Poor and names CLS + TBT as the reasons", () => {
+  const a = speedAssessment({ lcp: "1.4 s", cls: "0.324", tbt: "2,130 ms" });
+  assert.equal(a.verdict, "poor");
+  assert.equal(a.misses.length, 2);
+  assert.match(a.misses[0], /^CLS 0\.324 .*0\.1 or less/);
+  assert.match(a.misses[1], /^TBT 2,130 ms .*200 ms or less/);
+});
+test("speedAssessment: Saddlebrook mobile with no INP still grades on LCP + CLS", () => {
+  assert.equal(speedAssessment({ lcp: "2.1 s", cls: "0.02", inp: "—" }).verdict, "good");
+});
+test("speedAssessment: Saddlebrook desktop lab (CLS 0.299, TBT 810 ms) is Poor; borderline values are Needs work", () => {
+  assert.equal(speedAssessment({ lcp: "1.6 s", cls: "0.299", tbt: "810 ms" }).verdict, "poor");
+  assert.equal(speedAssessment({ lcp: "2.9 s", cls: "0", tbt: "10 ms" }).verdict, "needs");
+  assert.equal(speedAssessment({ lcp: "—", cls: "—", tbt: "—" }).verdict, null);
 });
