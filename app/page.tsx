@@ -2738,9 +2738,9 @@ function CitationsPanel({
           const na = !!r.na;
           const active = r.present && !caveat && !na;
           const label = na
-            ? `${r.network} — not listed here (N/A)`
+            ? `${r.network}: not listed here (N/A)`
             : caveat
-            ? `${r.network} — listed, not actively advertising`
+            ? `${r.network}: listed, not actively advertising`
             : r.teamConfirmed
             ? `${r.network} · confirmed by team`
             : r.viaZillow
@@ -4321,9 +4321,9 @@ Recommendation rules (STRICT):
             , then record its Map Pack (local 3-pack) position and its organic position. Google&rsquo;s local results
             are <strong>proximity-based</strong>, so checking{" "}
             {results.localizedToProperty
-              ? "from the property's own spot shows what a renter searching near it actually sees"
-              : "from the property's area approximates what a nearby renter sees"}{" "}
-            &mdash; not a city-wide average. Map Pack positions still shift with each searcher&rsquo;s precise location
+              ? "from the property's own spot shows what a renter searching near it actually sees."
+              : "from the property's area approximates what a nearby renter sees."}{" "}
+            It is not a city-wide average. Map Pack positions still shift with each searcher&rsquo;s precise location
             and personalization, so read them as &ldquo;visible to someone searching near the property,&rdquo; not an
             absolute rank. Organic ranks are more stable.
           </div>
@@ -4361,12 +4361,12 @@ Recommendation rules (STRICT):
                       const r = summary.opportunityRank;
                       if (!r) return "";
                       if (summary.opportunityWinnable) {
-                        if (r.expanded_map_pack_rank) return `In the expanded Map Pack (#${r.expanded_map_pack_rank}) — push into the top 3`;
-                        if (r.organic_rank) return `Organic #${r.organic_rank} (P${r.organic_page}) — close; winnable to page 1`;
-                        if (r.map_pack_appeared) return "A Map Pack shows for this search but you're not in it yet — the local target to break into";
-                        return "Close — winnable with focused work";
+                        if (r.expanded_map_pack_rank) return `In the expanded Map Pack (#${r.expanded_map_pack_rank}). Push it into the top 3.`;
+                        if (r.organic_rank) return `Organic #${r.organic_rank} (P${r.organic_page}). Close, and winnable to page 1.`;
+                        if (r.map_pack_appeared) return "A Map Pack shows for this search but you're not in it yet. This is the local target to break into.";
+                        return "Close, and winnable with focused work.";
                       }
-                      return "Not ranking yet — longer-term target (broad term)";
+                      return "Not ranking yet. A longer-term target (broad term).";
                     })()}
                   </div>
                 </div>
@@ -4428,10 +4428,10 @@ Recommendation rules (STRICT):
               }}
             >
               <strong style={{ color: B.oxford }}>How to read this:</strong> the scorecard above counts only the{" "}
-              <strong>{summary.competitiveTotal} competitive search{summary.competitiveTotal === 1 ? "" : "es"}</strong>{" "}
-              — the ones a stranger would type. The {summary.brandedCount}{" "}
+              <strong>{summary.competitiveTotal} competitive search{summary.competitiveTotal === 1 ? "" : "es"}</strong>
+              , the ones a stranger would type. The {summary.brandedCount}{" "}
               branded/navigational {summary.brandedCount === 1 ? "query" : "queries"} (your own name or street, tagged{" "}
-              <span style={{ fontWeight: 700, color: "#7a8089" }}>Branded</span> in the table) {summary.brandedCount === 1 ? "is" : "are"} kept out of these numbers — ranking #1 for those is expected and doesn&rsquo;t reflect competitive visibility.
+              <span style={{ fontWeight: 700, color: "#7a8089" }}>Branded</span> in the table) {summary.brandedCount === 1 ? "is" : "are"} kept out of these numbers. Ranking #1 for those is expected and doesn&rsquo;t reflect competitive visibility.
             </div>
           )}
 
@@ -4772,7 +4772,7 @@ function computeAuditProgress(
       const p = prevRow[key]?.status;
       const c = currRow[key]?.status;
       if (!p || !c) continue;
-      const desc = `${prevRow.label} — ${label}: ${MK_STATUS_WORD[p]} → ${MK_STATUS_WORD[c]}`;
+      const desc = `${prevRow.label} (${label}): ${MK_STATUS_WORD[p]} → ${MK_STATUS_WORD[c]}`;
       if (isProblem(p) && c === "green") fixed.push(desc);
       else if (isOk(p) && isProblem(c)) regressed.push(desc);
       else if (isProblem(p) && isProblem(c)) stillOpen.push(desc);
@@ -4895,7 +4895,7 @@ function MkEditableCell({
         </div>
         <div style={{ marginTop: 6, fontFamily: "'Josefin Sans',sans-serif", fontSize: 10, color: "#999", lineHeight: 1.4 }}>
           Auto-detected: <strong style={{ color: MK_STATUS[auto.status].fg }}>{MK_STATUS[auto.status].label}</strong>
-          {auto.note ? ` — ${auto.note}` : ""}
+          {auto.note ? `. ${auto.note}` : ""}
         </div>
       </td>
     );
@@ -6623,10 +6623,10 @@ function PhoneInventoryPanel({
           <p style={{ ...para, fontSize: 11.5, color, background: bg, border: `1px solid ${border}`, borderRadius: 6, padding: "7px 12px", margin: "0 0 10px 0" }}>{text}</p>
         );
         if (openAt === false)
-          return box("#f0faf4", "#bfe3cd", "#15803d", `Dial-tested ${when} — OUTSIDE the property's office hours, so a no-answer or voicemail is expected, not a finding.`);
+          return box("#f0faf4", "#bfe3cd", "#15803d", `Dial-tested ${when}, OUTSIDE the property's office hours, so a no-answer or voicemail is expected, not a finding.`);
         if (openAt === true)
-          return box("#fdf6ee", "#f0e2cd", "#9a6a2a", `Dial-tested ${when} — DURING the property's office hours: a line that does NOT answer is a real lead leak, and a "voicemail / automated" result is worth a manual check (answer-type detection is approximate). A line that connects is fine.`);
-        return box("#fdf6ee", "#f0e2cd", "#9a7200", `Dial-tested ${when} (property's local time). A no-answer / voicemail only signals a problem if it landed during posted office hours (see the Office hours row above) — after-hours is expected.`);
+          return box("#fdf6ee", "#f0e2cd", "#9a6a2a", `Dial-tested ${when}, DURING the property's office hours. A line that does NOT answer is a real lead leak, and a "voicemail / automated" result is worth a manual check (answer-type detection is approximate). A line that connects is fine.`);
+        return box("#fdf6ee", "#f0e2cd", "#9a7200", `Dial-tested ${when} (property's local time). A no-answer / voicemail only signals a problem if it landed during posted office hours (see the Office hours row above). A result after hours is expected.`);
       })()}
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <button
@@ -8608,10 +8608,10 @@ function PrintableReport({ property, mode = "combined", headerLabel }: { propert
   // is intentional: foundational and quick wins come before strategic
   // multi-month work.
   const printBandOrder: { label: string; priorities: RecommendationPriority[] }[] = [
-    { label: "Immediate Priority — This Week",      priorities: ["QUICK WIN"] },
-    { label: "High Priority — Within 2 Weeks",      priorities: ["FOUNDATIONAL", "MAP PACK", "AI VISIBILITY"] },
-    { label: "Content & Strategy — Within 30 Days", priorities: ["CONTENT", "STRATEGIC"] },
-    { label: "Long-Tail — Ongoing",                 priorities: ["LONG-TAIL"] },
+    { label: "Immediate Priority: This Week",      priorities: ["QUICK WIN"] },
+    { label: "High Priority: Within 2 Weeks",      priorities: ["FOUNDATIONAL", "MAP PACK", "AI VISIBILITY"] },
+    { label: "Content & Strategy: Within 30 Days", priorities: ["CONTENT", "STRATEGIC"] },
+    { label: "Long-Tail: Ongoing",                 priorities: ["LONG-TAIL"] },
   ];
   // NB: every RecommendationPriority MUST appear in exactly one band above, or a
   // card with that priority silently drops from the printed report (that's how
@@ -8808,12 +8808,12 @@ function PrintableReport({ property, mode = "combined", headerLabel }: { propert
                               else if (heardAs === "voicemail") { label = `Went to voicemail${secs != null ? ` (${secs}s)` : ""}`; color = "#9a7200"; }
                               else if (heardAs === "person") { label = `Answered by a person${secs != null ? ` (${secs}s)` : ""}`; color = "#15803d"; }
                               else if (heardAs === "hold") { label = `Connected: hold message before an agent${secs != null ? ` (${secs}s)` : ""}`; color = "#5b6670"; }
-                              else if (n.answeredBy === "human") { label = `Answered — sounded live${secs != null ? ` (${secs}s)` : ""}`; color = "#15803d"; }
+                              else if (n.answeredBy === "human") { label = `Answered, sounded live${secs != null ? ` (${secs}s)` : ""}`; color = "#15803d"; }
                               else if (n.answeredBy === "voicemail") { label = `Likely voicemail or automated${secs != null ? ` (${secs}s)` : ""}`; color = "#9a7200"; }
                               else if (n.answeredBy === "fax") { label = "Likely a fax line"; color = "#9a7200"; }
                               else if (n.dialNote === "no-answer") { label = `Rang${secs != null ? ` ~${secs}s` : ""}, no answer`; color = "#9a7200"; }
                               else if (n.dialNote === "busy") { label = "Line busy"; color = "#9a7200"; }
-                              else { label = "Connected — answered (live vs automated unclear)"; color = "#5b6670"; }
+                              else { label = "Connected and answered (live vs automated unclear)"; color = "#5b6670"; }
                             }
                             return (
                               <td style={{ ...findingsTd, textAlign: "center", width: 150, fontWeight: 700, color }}>
@@ -8838,13 +8838,13 @@ function PrintableReport({ property, mode = "combined", headerLabel }: { propert
                   if (openAt === false)
                     return (
                       <p style={{ ...base, background: "#f0faf4", border: "1px solid #bfe3cd", color: "#15803d" }}>
-                        <strong>Dial-tested {when} — OUTSIDE the property&rsquo;s office hours.</strong> A &ldquo;no answer&rdquo; or &ldquo;voicemail&rdquo; above is expected here, not a finding.
+                        <strong>Dial-tested {when}, OUTSIDE the property&rsquo;s office hours.</strong> A &ldquo;no answer&rdquo; or &ldquo;voicemail&rdquo; above is expected here, not a finding.
                       </p>
                     );
                   if (openAt === true)
                     return (
                       <p style={{ ...base, background: "#fdf6ee", border: "1px solid #f0e2cd", color: "#9a6a2a" }}>
-                        <strong>Dial-tested {when} — DURING the property&rsquo;s office hours.</strong> A line that does not answer is a real lead leak; a &ldquo;voicemail / automated&rdquo; result is worth a manual check (answer-type detection is approximate). A line that connects is fine.
+                        <strong>Dial-tested {when}, DURING the property&rsquo;s office hours.</strong> A line that does not answer is a real lead leak; a &ldquo;voicemail / automated&rdquo; result is worth a manual check (answer-type detection is approximate). A line that connects is fine.
                       </p>
                     );
                   return (
@@ -8962,9 +8962,9 @@ function PrintableReport({ property, mode = "combined", headerLabel }: { propert
               , then record its Map Pack (local 3-pack) position and its organic position. Google&rsquo;s local results
               are proximity-based, so checking{" "}
               {seo.localizedToProperty
-                ? "from the property’s own spot shows what a renter searching near it actually sees"
-                : "from the property’s area approximates what a nearby renter sees"}{" "}
-              &mdash; not a city-wide average. Map Pack positions still shift with each searcher&rsquo;s precise location and
+                ? "from the property’s own spot shows what a renter searching near it actually sees."
+                : "from the property’s area approximates what a nearby renter sees."}{" "}
+              It is not a city-wide average. Map Pack positions still shift with each searcher&rsquo;s precise location and
               personalization, so read them as &ldquo;visible to someone searching near the property,&rdquo; not an absolute
               rank. Organic ranks are more stable.
             </p>
@@ -9035,12 +9035,12 @@ function PrintableReport({ property, mode = "combined", headerLabel }: { propert
                         const r = seoSummary.opportunityRank;
                         if (!r) return "";
                         if (seoSummary.opportunityWinnable) {
-                          if (r.expanded_map_pack_rank) return `In the expanded Map Pack (#${r.expanded_map_pack_rank}) — push into the top 3`;
-                          if (r.organic_rank) return `Organic #${r.organic_rank} (P${r.organic_page}) — close; winnable to page 1`;
-                          if (r.map_pack_appeared) return "A Map Pack shows for this search but you're not in it yet — the local target to break into";
-                          return "Close — winnable with focused work";
+                          if (r.expanded_map_pack_rank) return `In the expanded Map Pack (#${r.expanded_map_pack_rank}). Push it into the top 3.`;
+                          if (r.organic_rank) return `Organic #${r.organic_rank} (P${r.organic_page}). Close, and winnable to page 1.`;
+                          if (r.map_pack_appeared) return "A Map Pack shows for this search but you're not in it yet. This is the local target to break into.";
+                          return "Close, and winnable with focused work.";
                         }
-                        return "Not ranking yet — longer-term target (broad term)";
+                        return "Not ranking yet. A longer-term target (broad term).";
                       })()}
                     </div>
                   </div>
@@ -9055,9 +9055,9 @@ function PrintableReport({ property, mode = "combined", headerLabel }: { propert
                 style={{ ...bodyP, fontSize: 9.5, color: "#44505c", background: "#f4f7f9", border: "1px solid #e2e8ec", borderRadius: 6, padding: "7px 12px", marginBottom: 14, lineHeight: 1.5 }}
               >
                 <strong style={{ color: PRINT_NAVY }}>How to read this:</strong> the scorecard counts only the {seoCompTotal}{" "}
-                competitive search{seoCompTotal === 1 ? "" : "es"} &mdash; the ones a stranger would type. The {seoBrandedCount}{" "}
+                competitive search{seoCompTotal === 1 ? "" : "es"}, the ones a stranger would type. The {seoBrandedCount}{" "}
                 branded/navigational {seoBrandedCount === 1 ? "query" : "queries"} (your own name or street) {seoBrandedCount === 1 ? "is" : "are"}{" "}
-                kept out of these numbers &mdash; ranking #1 for those is expected and doesn&rsquo;t reflect competitive visibility.
+                kept out of these numbers. Ranking #1 for those is expected and doesn&rsquo;t reflect competitive visibility.
               </p>
             )}
 
@@ -9068,7 +9068,7 @@ function PrintableReport({ property, mode = "combined", headerLabel }: { propert
               >
                 <strong style={{ color: PRINT_NAVY }}>Map Pack vs. organic:</strong> the <strong>Map Pack</strong> (the local
                 3-pack on the map) is what a single property can realistically win, and Google shows it to people searching
-                <em> near you</em> &mdash; that is the column to watch. For broad category searches the <strong>organic</strong>{" "}
+                <em> near you</em>. That is the column to watch. For broad category searches the <strong>organic</strong>{" "}
                 results are owned by listing sites like Apartments.com and Zillow for <em>every</em> property, so &ldquo;listing
                 sites own this&rdquo; reflects the market, not a problem with your website. Growth levers are Map Pack
                 visibility, reviews, and a complete, consistent Google listing.
@@ -9231,11 +9231,11 @@ function PrintableReport({ property, mode = "combined", headerLabel }: { propert
                             <td style={findingsTd}>
                               {r.network}
                               {na ? (
-                                <span style={{ color: "#9aa3ad" }}> — not listed here (N/A)</span>
+                                <span style={{ color: "#9aa3ad" }}>: not listed here (N/A)</span>
                               ) : caveat ? (
-                                <span style={{ color: "#9a6a2a" }}> — listed, not actively advertising</span>
+                                <span style={{ color: "#9a6a2a" }}>: listed, not actively advertising</span>
                               ) : active && r.foundSites.length > 0 ? (
-                                <span style={{ color: "#888" }}> — {r.foundSites.map((s) => s.name).join(", ")}{r.teamConfirmed ? " (confirmed by property team)" : r.viaZillow ? " (via Zillow's listing feed)" : ""}</span>
+                                <span style={{ color: "#888" }}>: {r.foundSites.map((s) => s.name).join(", ")}{r.teamConfirmed ? " (confirmed by property team)" : r.viaZillow ? " (via Zillow's listing feed)" : ""}</span>
                               ) : null}
                             </td>
                             <td style={{ ...findingsTd, textAlign: "center", fontWeight: 700, color: na ? "#9aa3ad" : active ? "#15803d" : "#9a6a2a" }}>
