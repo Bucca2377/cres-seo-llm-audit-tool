@@ -2821,7 +2821,7 @@ function CitationsPanel({
         </div>
       )}
       <p style={{ fontFamily: "'Josefin Sans',sans-serif", fontSize: 11, color: "#9aa3ad", marginTop: 10 }}>
-        Directional read from one brand search — networks, not individual sibling sites (a listing on Apartments.com covers ApartmentFinder/ForRent). A &ldquo;○&rdquo; means that network didn&apos;t surface, so it&apos;s worth verifying/claiming — not a confirmed absence. Listings Google hasn&apos;t indexed won&apos;t surface here; use &ldquo;Mark listed&rdquo; when you know the property is on a network.{aptNotAdvertising ? " Apartments.com shows a directory listing, but the property is not currently advertising there (see the consistency check)." : ""}
+        Directional read from one brand search. It counts networks, not individual sibling sites (a listing on Apartments.com covers ApartmentFinder/ForRent). A &ldquo;○&rdquo; means that network didn&apos;t surface, so it&apos;s worth verifying or claiming. It is not a confirmed absence. Listings Google hasn&apos;t indexed won&apos;t surface here; use &ldquo;Mark listed&rdquo; when you know the property is on a network.{aptNotAdvertising ? " Apartments.com shows a directory listing, but the property is not currently advertising there (see the consistency check)." : ""}
       </p>
     </div>
   );
